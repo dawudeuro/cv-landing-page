@@ -1,6 +1,6 @@
 # cv-landing-page
 
-**Live:** https://dawudeuro.github.io/cv-landing-page/
+**Live:** https://dawudeuro.vercel.app (cadangan: https://dawudeuro.github.io/cv-landing-page/)
 
 Landing page CV interaktif Dawud Euro (tugas Digital Skill Fair 56.0 Day 2, Dibimbing).
 
