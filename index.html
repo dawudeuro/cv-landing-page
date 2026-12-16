@@ -309,6 +309,13 @@
     // ================================================================
     const projects = [
       {
+        judul: "Dapur Sejahtera · Katalog UMKM",
+        tahun: "Des 2026",
+        deskripsi: "Katalog produk berbasis API untuk UMKM: cari + filter kategori sekaligus, tombol pesan WhatsApp per produk, harga Rupiah, dan label stok.",
+        tech: ["React", "Fetch API", "DummyJSON"],
+        link: "https://github.com/dawudeuro/katalog-umkm"
+      },
+      {
         judul: "NiagaPulse UMKM",
         tahun: "Des 2026",
         deskripsi: "Web app untuk UMKM: pantau margin per produk, prediksi kebutuhan stok 7 hari dengan Ridge Regression (dibandingkan baseline rata-rata), saran kulakan, ekspor Excel/PDF. 21 unit test termasuk uji anti-leakage.",
@@ -331,23 +338,65 @@
       }
     ];
 
+    // Teks dari API tidak boleh langsung masuk innerHTML: escape dulu
+    function escapeHTML(teks) {
+      return String(teks ?? "").replace(/[&<>"']/g, c =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    }
+
     // Satu fungsi: 1 object proyek → 1 kartu HTML
     function renderCard(project) {
-      const tags = project.tech.map(t => `<li>${t}</li>`).join("");
+      const tags = project.tech.map(t => `<li>${escapeHTML(t)}</li>`).join("");
       const link = project.link
-        ? `<a class="link" href="${project.link}" target="_blank" rel="noopener">Lihat di GitHub ↗</a>`
+        ? `<a class="link" href="${escapeHTML(project.link)}" target="_blank" rel="noopener">Lihat di GitHub ↗</a>`
         : `<span class="link pending">Repo segera publik</span>`;
+      // description null/kosong → paragraf tidak ditampilkan (bukan teks "null")
+      const deskripsi = project.deskripsi ? `<p>${escapeHTML(project.deskripsi)}</p>` : "";
       return `
         <article class="card">
-          <span class="meta">${project.tahun}</span>
-          <h3>${project.judul}</h3>
-          <p>${project.deskripsi}</p>
-          <ul class="tags">${tags}</ul>
+          <span class="meta">${escapeHTML(project.tahun)}</span>
+          <h3>${escapeHTML(project.judul)}</h3>
+          ${deskripsi}
+          ${tags ? `<ul class="tags">${tags}</ul>` : ""}
           ${link}
         </article>`;
     }
 
-    document.querySelector("#project-grid").innerHTML = projects.map(renderCard).join("");
+    const grid = document.querySelector("#project-grid");
+    const tampilkan = list => { grid.innerHTML = list.map(renderCard).join(""); };
+
+    // ================================================================
+    // DAY 3 — Proyek diambil dari GitHub API (JavaScript murni).
+    // Kalau request gagal / kosong → pakai array statis di atas (fallback).
+    // ================================================================
+    const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+    function repoKeProyek(repo) {
+      const t = new Date(repo.created_at);
+      return {
+        judul: repo.name.replace(/-/g, " ").replace(/^./, c => c.toUpperCase()),
+        tahun: `${BULAN[t.getMonth()]} ${t.getFullYear()}`,
+        deskripsi: repo.description,                 // bisa null → disembunyikan renderCard
+        tech: repo.language ? [repo.language] : [],
+        link: repo.html_url
+      };
+    }
+
+    async function muatProyekGitHub() {
+      tampilkan(projects);                           // tampil dulu, lalu diganti data API
+      try {
+        const res = await fetch(`https://api.github.com/users/${GITHUB_USERNAME}/repos?sort=updated&per_page=12`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const repos = (await res.json()).filter(r => !r.fork);
+        if (repos.length === 0) throw new Error("belum ada repo publik");
+        tampilkan(repos.map(repoKeProyek));
+      } catch (err) {
+        console.warn("GitHub API gagal, pakai data proyek statis:", err.message);
+        tampilkan(projects);
+      }
+    }
+
+    if (GITHUB_USERNAME) muatProyekGitHub(); else tampilkan(projects);
 
     // ================================================================
     // INTERAKSI 1 — Dark mode toggle + simpan pilihan di localStorage
